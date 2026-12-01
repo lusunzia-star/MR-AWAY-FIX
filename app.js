@@ -2308,9 +2308,6 @@ async function loadJobHistory() {
             <p><strong>Cancelled:</strong> ${job.cancelled_at ? escapeHtml(new Date(job.cancelled_at).toLocaleString()) : "Yes"}</p>
           ` : ""}
 
-          <p>
-          </p>
-
         </div>
       `
     )
