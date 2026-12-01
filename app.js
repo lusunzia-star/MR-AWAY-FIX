@@ -1509,6 +1509,15 @@ async function loadCustomerDashboard() {
           <strong>Job status:</strong>
           ${escapeHtml(job.status)}
         </p>
+
+        ${job.status === "cancelled" ? `
+          <p><strong>Cancellation reason:</strong> ${escapeHtml(job.cancelled_reason || "Cancelled by customer")}</p>
+          <p><strong>Cancelled:</strong> ${job.cancelled_at ? escapeHtml(new Date(job.cancelled_at).toLocaleString()) : "Yes"}</p>
+        ` : ""}
+
+        ${job.status === "posted" && !job.provider_id && !(responses || []).some((r) => ["accepted", "in_progress", "completed"].includes(r.status)) ? `
+          <button type="button" class="mafCancelJob outline" data-request-id="${escapeHtml(job.id)}">Cancel Job</button>
+        ` : ""}
     `;
 
     if (job.final_amount_status === "provider_proposed") {
@@ -1770,6 +1779,45 @@ async function loadCustomerDashboard() {
    ========================================================= */
 
 function bindCustomerButtons(user) {
+  document
+    .querySelectorAll(".mafCancelJob")
+    .forEach((button) => {
+      button.addEventListener("click", async () => {
+        const reasonInput = window.prompt(
+          "Why would you like to cancel this job? (Optional)",
+          "No longer needed"
+        );
+        if (reasonInput === null) return;
+
+        const reason = reasonInput.trim() || "Cancelled by customer";
+        if (!window.confirm("Cancel this job? This cannot be undone from your account.")) return;
+
+        button.disabled = true;
+        button.textContent = "Cancelling...";
+
+        const { error } = await supabase.rpc("cancel_service_request", {
+          p_request_id: button.dataset.requestId,
+          p_reason: reason,
+        });
+
+        if (error) {
+          alert(
+            "Could not cancel this job. It may already have been accepted by a provider.\n\n" +
+            errorText(error)
+          );
+          button.disabled = false;
+          button.textContent = "Cancel Job";
+          return;
+        }
+
+        alert("Your job has been cancelled.");
+        await loadCustomerDashboard();
+        await loadProviderDashboard();
+        await loadJobHistory();
+        await loadNotifications();
+      });
+    });
+
   document
     .querySelectorAll(".mafAcceptProvider")
     .forEach((button) => {
@@ -2179,7 +2227,7 @@ async function loadJobHistory() {
     .from("service_requests")
     .select("*")
     .eq("customer_id", user.id)
-    .eq("status", "completed")
+    .in("status", ["completed", "cancelled"])
     .order("created_at", { ascending: false });
 
   const { data: providerResponses } = await supabase
@@ -2252,8 +2300,13 @@ async function loadJobHistory() {
 
           <p>
             <strong>Status:</strong>
-            Completed
+            ${escapeHtml(job.status === "cancelled" ? "Cancelled" : "Completed")}
           </p>
+
+          ${job.status === "cancelled" ? `
+            <p><strong>Cancellation reason:</strong> ${escapeHtml(job.cancelled_reason || "Cancelled by customer")}</p>
+            <p><strong>Cancelled:</strong> ${job.cancelled_at ? escapeHtml(new Date(job.cancelled_at).toLocaleString()) : "Yes"}</p>
+          ` : ""}
 
         </div>
       `
