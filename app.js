@@ -1780,18 +1780,76 @@ async function loadCustomerDashboard() {
    CUSTOMER ACTIONS
    ========================================================= */
 
+function chooseCancellationReason() {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:18px;";
+    overlay.innerHTML = `
+      <section role="dialog" aria-modal="true" aria-labelledby="mafCancelTitle" style="background:#fff;color:#172033;width:min(100%,440px);border-radius:18px;padding:22px;box-shadow:0 12px 40px rgba(0,0,0,.25);">
+        <h2 id="mafCancelTitle" style="margin:0 0 10px;font-size:21px;">Why are you cancelling this job?</h2>
+        <p style="margin:0 0 16px;color:#596273;">Please choose the reason that best matches your situation.</p>
+        <label for="mafCancelReason" style="display:block;font-weight:600;margin-bottom:7px;">Cancellation reason</label>
+        <select id="mafCancelReason" style="width:100%;padding:13px;border:1px solid #cbd2dc;border-radius:10px;background:#fff;color:#172033;font-size:16px;">
+          <option value="">Choose a reason</option>
+          <option value="Job no longer needed">Job no longer needed</option>
+          <option value="I posted the request by mistake">I posted the request by mistake</option>
+          <option value="I found another service provider">I found another service provider</option>
+          <option value="The price is too high">The price is too high</option>
+          <option value="My plans or schedule changed">My plans or schedule changed</option>
+          <option value="The problem has been fixed">The problem has been fixed</option>
+          <option value="I posted a duplicate request">I posted a duplicate request</option>
+          <option value="Other">Other</option>
+        </select>
+        <div id="mafCancelOtherWrap" hidden style="margin-top:14px;">
+          <label for="mafCancelOther" style="display:block;font-weight:600;margin-bottom:7px;">Please tell us more</label>
+          <textarea id="mafCancelOther" rows="3" maxlength="500" placeholder="Enter your reason..." style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd2dc;border-radius:10px;font:inherit;"></textarea>
+        </div>
+        <p id="mafCancelError" role="alert" style="display:none;color:#b42318;margin:10px 0 0;">Please choose a reason.</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
+          <button type="button" id="mafCancelBack" style="padding:11px 17px;border:1px solid #cbd2dc;border-radius:10px;background:#fff;color:#172033;">Back</button>
+          <button type="button" id="mafCancelContinue" style="padding:11px 17px;border:0;border-radius:10px;background:#172033;color:#fff;font-weight:600;">Continue</button>
+        </div>
+      </section>
+    `;
+    document.body.appendChild(overlay);
+    const select = overlay.querySelector("#mafCancelReason");
+    const otherWrap = overlay.querySelector("#mafCancelOtherWrap");
+    const otherInput = overlay.querySelector("#mafCancelOther");
+    const error = overlay.querySelector("#mafCancelError");
+    const finish = (value) => {
+      overlay.remove();
+      resolve(value);
+    };
+    select.addEventListener("change", () => {
+      otherWrap.hidden = select.value !== "Other";
+      error.style.display = "none";
+      if (select.value === "Other") otherInput.focus();
+    });
+    overlay.querySelector("#mafCancelBack").addEventListener("click", () => finish(null));
+    overlay.querySelector("#mafCancelContinue").addEventListener("click", () => {
+      const value = select.value;
+      if (!value || (value === "Other" && !otherInput.value.trim())) {
+        error.textContent = value === "Other" ? "Please enter your reason." : "Please choose a reason.";
+        error.style.display = "block";
+        return;
+      }
+      finish(value === "Other" ? otherInput.value.trim() : value);
+    });
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) finish(null);
+    });
+    select.focus();
+  });
+}
+
 function bindCustomerButtons(user) {
   document
     .querySelectorAll(".mafCancelJob")
     .forEach((button) => {
       button.addEventListener("click", async () => {
-        const reasonInput = window.prompt(
-          "Why would you like to cancel this job? (Optional)",
-          "No longer needed"
-        );
-        if (reasonInput === null) return;
+        const reason = await chooseCancellationReason();
+        if (reason === null) return;
 
-        const reason = reasonInput.trim() || "Cancelled by customer";
         if (!window.confirm("Cancel this job? This cannot be undone from your account.")) return;
 
         button.disabled = true;
