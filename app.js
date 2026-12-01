@@ -1567,7 +1567,9 @@ async function loadCustomerDashboard() {
     if (!responses?.length) {
       html += `
         <p>
-          Waiting for providers to respond.
+          ${job.status === "cancelled"
+            ? "Cancelled — this request is no longer accepting provider responses."
+            : "Waiting for providers to respond."}
         </p>
       `;
     }
