@@ -1,4 +1,4 @@
-const CACHE_NAME = "mr-away-fix-v2";
+const CACHE_NAME = "mr-away-fix-v3";
 
 const APP_FILES = [
   "./",
